@@ -1,0 +1,103 @@
+name: runway
+x-service-defaults: &defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+x-api-build: &api-build
+  context: https://github.com/CiprianSpiridon/runway-platform.git#050dd57859827e72e96582bed424d55c4fff6a60
+  dockerfile: apps/api/Dockerfile
+  secrets:
+    - source: git_auth_token
+      target: GIT_AUTH_TOKEN
+services:
+  migrate:
+    build: *api-build
+    image: runway-api:050dd57859827e72e96582bed424d55c4fff6a60
+    restart: "no"
+    environment:
+      RUNWAY_DEPLOYMENT: live
+      RUNWAY_MIGRATION_DATABASE_URL: ${RUNWAY_MIGRATION_DATABASE_URL:?required}
+    command: [node, --import, tsx, apps/api/src/migrate.ts]
+    healthcheck:
+      disable: true
+    networks: [shared]
+  import-catalog:
+    build: *api-build
+    image: runway-api:050dd57859827e72e96582bed424d55c4fff6a60
+    restart: "no"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      RUNWAY_DEPLOYMENT: live
+      RUNWAY_DATABASE_URL: ${RUNWAY_MIGRATION_DATABASE_URL:?required}
+    command: [node, --import, tsx, apps/api/src/import.ts, --data-dir, /runway-input, --snapshot, "2026-11-19"]
+    volumes:
+      - type: bind
+        source: /data/runway/catalog
+        target: /runway-input
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      disable: true
+    networks: [shared]
+  api:
+    <<: *defaults
+    build: *api-build
+    image: runway-api:050dd57859827e72e96582bed424d55c4fff6a60
+    depends_on:
+      import-catalog:
+        condition: service_completed_successfully
+    expose: ["4130"]
+    environment:
+      RUNWAY_DEPLOYMENT: live
+      RUNWAY_ORIGIN: ${APP_URL:?required}
+      RUNWAY_DATABASE_URL: ${RUNWAY_DATABASE_URL:?required}
+      RUNWAY_API_TOKEN: ${RUNWAY_API_TOKEN:?required}
+      RUNWAY_AUTH_SECRET: ${RUNWAY_AUTH_SECRET:?required}
+      RUNWAY_SMTP_URL: ${RUNWAY_SMTP_URL:-}
+      RUNWAY_EMAIL_FROM: ${RUNWAY_EMAIL_FROM:-}
+      RUNWAY_JOBS_ENABLED: "false"
+      RUNWAY_MCP_ENABLED: "false"
+      RUNWAY_LOCAL_ASSETS: "false"
+      RUNWAY_DECK_ROOT: /runway-media
+      RUNWAY_DECK_MAP: /runway-media-map.json
+      RUNWAY_PDF_HOSTING_APPROVED: "true"
+    volumes:
+      - /data/runway/media:/runway-media:ro
+      - /data/runway/deck-map.json:/runway-media-map.json:ro
+    networks: [internal, shared]
+  web:
+    <<: *defaults
+    build:
+      context: https://github.com/CiprianSpiridon/runway-platform.git#050dd57859827e72e96582bed424d55c4fff6a60
+      dockerfile: apps/web/Dockerfile
+      secrets:
+        - source: git_auth_token
+          target: GIT_AUTH_TOKEN
+    expose: ["3130"]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      RUNWAY_DEPLOYMENT: live
+      RUNWAY_ORIGIN: ${APP_URL:?required}
+      RUNWAY_API_ORIGIN: http://api:4130
+      RUNWAY_API_TOKEN: ${RUNWAY_API_TOKEN:?required}
+      RUNWAY_PUBLICATION_APPROVED: "true"
+      RUNWAY_ENABLE_INDEXING: "true"
+      RUNWAY_ALLOW_TRAINING: "false"
+    networks: [internal]
+networks:
+  internal:
+  shared:
+    name: ${SHARED_NETWORK_NAME:?required}
+    external: true
+secrets:
+  git_auth_token:
+    environment: GIT_AUTH_TOKEN
