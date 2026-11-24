@@ -7,7 +7,7 @@ x-service-defaults: &defaults
       max-size: "10m"
       max-file: "3"
 x-api-build: &api-build
-  context: https://github.com/CiprianSpiridon/runway-platform.git#050dd57859827e72e96582bed424d55c4fff6a60
+  context: https://github.com/CiprianSpiridon/runway-platform.git#c198eb3de375b62110961b8c113043f4f2f7851b
   dockerfile: apps/api/Dockerfile
   secrets:
     - source: git_auth_token
@@ -15,7 +15,7 @@ x-api-build: &api-build
 services:
   migrate:
     build: *api-build
-    image: runway-api:050dd57859827e72e96582bed424d55c4fff6a60
+    image: runway-api:c198eb3de375b62110961b8c113043f4f2f7851b
     restart: "no"
     environment:
       RUNWAY_DEPLOYMENT: live
@@ -26,7 +26,7 @@ services:
     networks: [shared]
   import-catalog:
     build: *api-build
-    image: runway-api:050dd57859827e72e96582bed424d55c4fff6a60
+    image: runway-api:c198eb3de375b62110961b8c113043f4f2f7851b
     restart: "no"
     depends_on:
       migrate:
@@ -48,7 +48,7 @@ services:
   api:
     <<: *defaults
     build: *api-build
-    image: runway-api:050dd57859827e72e96582bed424d55c4fff6a60
+    image: runway-api:c198eb3de375b62110961b8c113043f4f2f7851b
     depends_on:
       import-catalog:
         condition: service_completed_successfully
@@ -74,7 +74,7 @@ services:
   web:
     <<: *defaults
     build:
-      context: https://github.com/CiprianSpiridon/runway-platform.git#050dd57859827e72e96582bed424d55c4fff6a60
+      context: https://github.com/CiprianSpiridon/runway-platform.git#c198eb3de375b62110961b8c113043f4f2f7851b
       dockerfile: apps/web/Dockerfile
       secrets:
         - source: git_auth_token

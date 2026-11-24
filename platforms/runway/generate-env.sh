@@ -2,13 +2,16 @@
 set -euo pipefail
 umask 077
 output=""
+shared_env=""
 while (($#)); do
   case "$1" in
     --output) output=$2; shift 2 ;;
+    --shared-env) shared_env=$2; shift 2 ;;
     *) echo "Usage: $0 --output FILE" >&2; exit 2 ;;
   esac
 done
 [[ -n "$output" && ! -e "$output" ]] || { echo "Specify a new output file" >&2; exit 1; }
+[[ -z "$shared_env" ]] || grep -qx "PLATFORM_SLUG=runway" "$shared_env"
 mkdir -p "$(dirname "$output")"
 owner_password=$(openssl rand -hex 32)
 runtime_password=$(openssl rand -hex 32)
