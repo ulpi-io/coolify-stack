@@ -547,10 +547,11 @@ services:
       start_period: 30s
     stop_signal: SIGTERM
     stop_grace_period: 60s
+    memswap_limit: 1536M
     deploy:
       resources:
         limits:
-          memory: 512M
+          memory: 1G
 
   reverb:
     <<: [*service-defaults, *api-runtime-image]
